@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fivcplayground.dev/schemas/play-v1.schema.json",
+  "title": "Play v1 definition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "scenes"],
+  "properties": {
+    "format": {"const": "play/v1"},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+    "version": {"type": "integer", "minimum": 1},
+    "description": {"type": ["string", "null"]},
+    "inputs": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/playSchema"}
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/playScene"}
+    },
+    "cues": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/playCue"}
+    },
+    "outputs": {
+      "type": ["object", "null"],
+      "additionalProperties": {"type": "string"}
+    },
+    "limits": {"$ref": "#/$defs/playLimits"}
+  },
+  "$defs": {
+    "jsonValue": {},
+    "playSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "json_schema": {"type": ["object", "null"]},
+        "required": {"type": "boolean"}
+      }
+    },
+    "playRetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {"type": "integer", "minimum": 1},
+        "delay_seconds": {"type": "number", "minimum": 0},
+        "idempotent": {"type": "boolean"}
+      }
+    },
+    "playLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_parallel": {"type": "integer", "minimum": 1},
+        "timeout_seconds": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "max_result_bytes": {"type": "integer", "minimum": 1}
+      }
+    },
+    "playCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "op"],
+      "properties": {
+        "path": {"type": "string"},
+        "op": {"enum": ["eq", "neq", "gt", "gte", "lt", "lte", "exists", "not_exists"]},
+        "value": {}
+      }
+    },
+    "playCue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from_scene", "to_scene"],
+      "properties": {
+        "from_scene": {"type": "string"},
+        "to_scene": {"type": "string"},
+        "when": {"anyOf": [{"$ref": "#/$defs/playCondition"}, {"type": "null"}]}
+      }
+    },
+    "playScene": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+        "type": {"enum": ["agent", "builtin", "http"]},
+        "inputs": {"type": "object", "additionalProperties": {"type": "string"}},
+        "config": {"type": "object"},
+        "retry": {"$ref": "#/$defs/playRetry"}
+      }
+    }
+  }
+}
