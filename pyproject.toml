@@ -64,6 +64,12 @@ dashscope = [
     "dashscope>=1.24.0",
 ]
 
+# Temporal-backed durable Play runtime
+# The base package remains free of Temporal dependencies.
+temporal = [
+    "temporalio>=1.8.0",
+]
+
 # All backends and embedding support (excludes pipecat-local / PyAudio)
 all = [
     "chromadb>=1.1.0",
@@ -76,6 +82,7 @@ all = [
     "strands-agents[ollama]>=1.57.0",
     "strands-agents[gemini]>=1.57.0"
 ]
+
 
 # Development dependencies
 dev = [
