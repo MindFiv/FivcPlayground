@@ -4,7 +4,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from fivcplayground.plays.execution import PlayRunHandle, PlayRuntime
+from fivcplayground.plays.execution import PlayRunHandle
 from fivcplayground.plays.types import PlayDefinition, PlayError, PlayResult
 
 

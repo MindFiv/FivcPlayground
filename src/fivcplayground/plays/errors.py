@@ -4,7 +4,6 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from fivcplayground.plays.types import PlayDefinition
 
 
 class PlayValidationIssue(BaseModel):

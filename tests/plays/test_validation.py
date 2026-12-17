@@ -1,4 +1,3 @@
-import pytest
 
 from fivcplayground.plays.bindings import PlayBindingSet
 from fivcplayground.plays.types import PlayDefinition, PlayScene

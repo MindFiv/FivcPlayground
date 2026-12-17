@@ -7,7 +7,7 @@ from fivcplayground.plays.durable import (
     build_play_idempotency_key,
     play_unknown_side_effect_error,
 )
-from fivcplayground.plays.types import PlayDefinition, PlayError, PlayResult
+from fivcplayground.plays.types import PlayDefinition, PlayError
 
 
 class FakeHandle:
