@@ -13,6 +13,7 @@ from fivcplayground.plays.repositories import PlayMemoryRunRepository, PlayRunRe
 from fivcplayground.plays.scheduler import PlayScheduler
 from fivcplayground.plays.templates import resolve_play_path
 from fivcplayground.plays.types import PlayDefinition, PlayError, PlayResult, PlayRun, PlayScene
+from fivcplayground.plays.validation import validate_play_definition
 
 
 def _digest(value: Any) -> str:
@@ -50,6 +51,19 @@ class PlayPythonLocalRuntime:
     ) -> PlayRunHandle:
         if not isinstance(definition, PlayDefinition):
             definition = PlayDefinition.model_validate(definition)
+        issues = validate_play_definition(definition)
+        if issues:
+            summary = "; ".join(f"{issue.code} at {issue.path}" for issue in issues)
+            raise ValueError(f"Invalid PlayDefinition: {summary}")
+        missing_inputs = [
+            name
+            for name, schema in definition.inputs.items()
+            if schema.required and name not in input
+        ]
+        if missing_inputs:
+            raise ValueError(
+                "Missing required Play inputs: " + ", ".join(sorted(missing_inputs))
+            )
         run_id = run_id or str(uuid4())
         run = PlayRun(
             id=run_id,
