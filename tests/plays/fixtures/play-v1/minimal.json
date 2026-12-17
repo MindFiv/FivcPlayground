@@ -1,0 +1,1 @@
+{"definition":{"format":"play/v1","id":"minimal","scenes":[{"id":"start","type":"builtin","config":{"ref":"const","arguments":{"value":"hello"}}}]}}

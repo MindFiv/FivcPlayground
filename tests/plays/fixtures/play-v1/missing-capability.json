@@ -1,0 +1,1 @@
+{"definition":{"format":"play/v1","id":"missing-capability","scenes":[{"id":"search","type":"agent","config":{"ref":"web_search"}}]},"expected_validation_errors":["missing_capability"]}

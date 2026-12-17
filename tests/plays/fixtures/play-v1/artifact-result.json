@@ -1,0 +1,1 @@
+{"definition":{"format":"play/v1","id":"artifact-result","scenes":[{"id":"download","type":"http"}]},"result":{"text":"Downloaded file","artifacts":[{"uri":"s3://bucket/object","media_type":"application/pdf","size":512,"digest":"sha256:abc"}]}}

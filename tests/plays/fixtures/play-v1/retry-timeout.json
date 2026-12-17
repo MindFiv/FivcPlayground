@@ -1,0 +1,1 @@
+{"definition":{"format":"play/v1","id":"retry-timeout","limits":{"timeout_seconds":30},"scenes":[{"id":"request","type":"http","config":{"method":"POST","url":"https://api.example.test/process","body":{"id":"{{input.id}}"}},"retry":{"max_attempts":3,"delay_seconds":1,"idempotent":true}}]}}

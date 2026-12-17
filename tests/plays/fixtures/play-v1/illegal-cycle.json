@@ -1,0 +1,1 @@
+{"definition":{"format":"play/v1","id":"illegal-cycle","scenes":[{"id":"a","type":"builtin"},{"id":"b","type":"builtin"}],"cues":[{"from_scene":"a","to_scene":"b"},{"from_scene":"b","to_scene":"a"}]},"expected_validation_errors":["cycle"]}

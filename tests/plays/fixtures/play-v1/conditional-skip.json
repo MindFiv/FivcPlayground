@@ -1,0 +1,1 @@
+{"definition":{"format":"play/v1","id":"conditional-skip","inputs":{"enabled":{"required":true}},"scenes":[{"id":"check","type":"builtin","config":{"ref":"const"}},{"id":"optional","type":"builtin","config":{"ref":"noop"}}],"cues":[{"from_scene":"check","to_scene":"optional","when":{"path":"input.enabled","op":"eq","value":true}}]}}
