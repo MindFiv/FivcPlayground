@@ -8,16 +8,25 @@ from hashlib import sha256
 from typing import Any
 from uuid import uuid4
 
-from fivcplayground.plays.execution import PlayRunHandle, PlaySceneCallback
-from fivcplayground.plays.repositories import PlayMemoryRunRepository, PlayRunRepository
+from fivcplayground.plays.types.execution import PlayRunHandle, PlaySceneCallback
+from fivcplayground.plays.types.repositories.base import PlayRunRepository
+from fivcplayground.plays.types.repositories.memory import PlayMemoryRunRepository
 from fivcplayground.plays.scheduler import PlayScheduler
 from fivcplayground.plays.templates import resolve_play_path
-from fivcplayground.plays.types import PlayDefinition, PlayError, PlayResult, PlayRun, PlayScene
+from fivcplayground.plays.types import (
+    PlayDefinition,
+    PlayError,
+    PlayResult,
+    PlayRun,
+    PlayScene,
+)
 from fivcplayground.plays.validation import validate_play_definition
 
 
 def _digest(value: Any) -> str:
-    encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    encoded = json.dumps(
+        value, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    )
     return sha256(encoded.encode("utf-8")).hexdigest()
 
 
@@ -104,14 +113,20 @@ class PlayPythonLocalRuntime:
                 for scene_id in scheduler.ready_scenes():
                     if scene_id in active:
                         continue
-                    scene = next(item for item in handle.definition.scenes if item.id == scene_id)
-                    inputs, error = self._resolve_scene_inputs(handle.definition, handle.run, scene)
+                    scene = next(
+                        item for item in handle.definition.scenes if item.id == scene_id
+                    )
+                    inputs, error = self._resolve_scene_inputs(
+                        handle.definition, handle.run, scene
+                    )
                     scheduler.start_scene(scene_id, inputs or {})
                     if error:
                         scheduler.finish_scene(scene_id, None, error)
                         continue
                     active[scene_id] = asyncio.create_task(
-                        self._execute_scene(scene, inputs or {}, handle.run.scenes[scene_id].attempts)
+                        self._execute_scene(
+                            scene, inputs or {}, handle.run.scenes[scene_id].attempts
+                        )
                     )
                 await self._persist(handle.run)
                 if scheduler.is_terminal():
@@ -119,7 +134,14 @@ class PlayPythonLocalRuntime:
                 if not active:
                     if all(
                         scene_run.status
-                        in {"succeeded", "skipped", "blocked", "failed", "cancelled", "timed_out"}
+                        in {
+                            "succeeded",
+                            "skipped",
+                            "blocked",
+                            "failed",
+                            "cancelled",
+                            "timed_out",
+                        }
                         for scene_run in handle.run.scenes.values()
                     ):
                         handle.run.status = "succeeded"
@@ -132,7 +154,9 @@ class PlayPythonLocalRuntime:
                     active.values(), return_when=asyncio.FIRST_COMPLETED
                 )
                 for task in done:
-                    scene_id = next(key for key, value in active.items() if value is task)
+                    scene_id = next(
+                        key for key, value in active.items() if value is task
+                    )
                     del active[scene_id]
                     try:
                         result, error = task.result()
@@ -143,7 +167,9 @@ class PlayPythonLocalRuntime:
                         for sibling in active.values():
                             sibling.cancel()
                         if active:
-                            await asyncio.gather(*active.values(), return_exceptions=True)
+                            await asyncio.gather(
+                                *active.values(), return_exceptions=True
+                            )
                         active.clear()
                         break
                 await self._persist(handle.run)
@@ -167,11 +193,15 @@ class PlayPythonLocalRuntime:
                 value = await value
             return _as_result(value), None
         except asyncio.TimeoutError:
-            return None, PlayError(code="timed_out", message="Scene timed out.", retryable=True)
+            return None, PlayError(
+                code="timed_out", message="Scene timed out.", retryable=True
+            )
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # adapter errors become portable errors
-            return None, PlayError(code="scene_error", message=str(exc), retryable=False)
+            return None, PlayError(
+                code="scene_error", message=str(exc), retryable=False
+            )
 
     @staticmethod
     def _resolve_scene_inputs(

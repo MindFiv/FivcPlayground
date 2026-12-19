@@ -4,9 +4,22 @@ from datetime import datetime
 from typing import Any
 
 from fivcplayground.plays.templates import resolve_play_path
-from fivcplayground.plays.types import PlayCondition, PlayDefinition, PlayError, PlayResult, PlayRun
+from fivcplayground.plays.types import (
+    PlayCondition,
+    PlayDefinition,
+    PlayError,
+    PlayResult,
+    PlayRun,
+)
 
-_TERMINAL_SCENE_STATES = {"succeeded", "failed", "skipped", "blocked", "cancelled", "timed_out"}
+_TERMINAL_SCENE_STATES = {
+    "succeeded",
+    "failed",
+    "skipped",
+    "blocked",
+    "cancelled",
+    "timed_out",
+}
 _FAILED_SCENE_STATES = {"failed", "blocked", "cancelled", "timed_out"}
 
 
@@ -143,13 +156,19 @@ class PlayScheduler:
             if all(
                 item.status in _TERMINAL_SCENE_STATES
                 for item in self.run.scenes.values()
-            ) and not any(item.status in _FAILED_SCENE_STATES for item in self.run.scenes.values()):
+            ) and not any(
+                item.status in _FAILED_SCENE_STATES for item in self.run.scenes.values()
+            ):
                 self.run.status = "succeeded"
                 self.run.finished_at = datetime.now()
             return
 
-        scene_run.error = error if isinstance(error, PlayError) else PlayError.model_validate(error)
-        definition_scene = next(scene for scene in self.definition.scenes if scene.id == scene_id)
+        scene_run.error = (
+            error if isinstance(error, PlayError) else PlayError.model_validate(error)
+        )
+        definition_scene = next(
+            scene for scene in self.definition.scenes if scene.id == scene_id
+        )
         if scene_run.attempts < definition_scene.retry.max_attempts:
             scene_run.status = "ready"
             self.run.revision += 1

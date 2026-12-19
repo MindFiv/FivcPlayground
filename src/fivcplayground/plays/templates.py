@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 from urllib.parse import quote
 
-from fivcplayground.plays.errors import PlayTemplateError
+from fivcplayground.plays.types.errors import PlayTemplateError
 
 _PLACEHOLDER = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 _EXACT_PLACEHOLDER = re.compile(r"^\{\{\s*([^{}]+?)\s*\}\}$")
@@ -14,9 +14,7 @@ _OPEN_LITERAL = "\u0000PLAY_OPEN\u0000"
 _CLOSE_LITERAL = "\u0000PLAY_CLOSE\u0000"
 
 
-def resolve_play_path(
-    document: dict[str, Any], path: str
-) -> tuple[bool, Any]:
+def resolve_play_path(document: dict[str, Any], path: str) -> tuple[bool, Any]:
     """Resolve a dot-separated Play path without coercing its JSON value."""
     if not isinstance(path, str) or not path:
         return False, None
@@ -107,5 +105,7 @@ def render_play_mapping(value: Any, inputs: dict[str, Any], *, field_kind: str) 
             for key, item in value.items()
         }
     if isinstance(value, list):
-        return [render_play_mapping(item, inputs, field_kind=field_kind) for item in value]
+        return [
+            render_play_mapping(item, inputs, field_kind=field_kind) for item in value
+        ]
     return render_play_value(value, inputs)

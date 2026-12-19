@@ -5,7 +5,7 @@ from graphlib import TopologicalSorter
 from typing import Iterable
 
 from fivcplayground.plays.bindings import PlayBindingSet
-from fivcplayground.plays.errors import PlayValidationIssue
+from fivcplayground.plays.types.errors import PlayValidationIssue
 from fivcplayground.plays.types import PlayDefinition
 
 
@@ -20,7 +20,9 @@ def _path_scene_id(path: str) -> str | None:
     return None
 
 
-def _scene_ancestors(scene_ids: Iterable[str], edges: dict[str, set[str]]) -> dict[str, set[str]]:
+def _scene_ancestors(
+    scene_ids: Iterable[str], edges: dict[str, set[str]]
+) -> dict[str, set[str]]:
     reverse: dict[str, set[str]] = defaultdict(set)
     for source, targets in edges.items():
         for target in targets:
@@ -88,11 +90,18 @@ def validate_play_definition(
     edges: dict[str, set[str]] = {scene_id: set() for scene_id in unique_scene_ids}
     for index, cue in enumerate(definition.cues):
         path = f"cues.{index}"
-        if cue.from_scene not in unique_scene_ids or cue.to_scene not in unique_scene_ids:
-            issues.append(_issue("unknown_scene", path, "Cue references an unknown scene."))
+        if (
+            cue.from_scene not in unique_scene_ids
+            or cue.to_scene not in unique_scene_ids
+        ):
+            issues.append(
+                _issue("unknown_scene", path, "Cue references an unknown scene.")
+            )
             continue
         if cue.from_scene == cue.to_scene:
-            issues.append(_issue("self_edge", path, "Cue cannot point to the same scene."))
+            issues.append(
+                _issue("self_edge", path, "Cue cannot point to the same scene.")
+            )
             continue
         edges[cue.from_scene].add(cue.to_scene)
 

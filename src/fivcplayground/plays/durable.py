@@ -1,35 +1,30 @@
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from fivcplayground.plays.types import (
+    PlayDefinition,
+    PlayError,
+    PlayResult,
+    PlayRunHandle,
+)
+from fivcplayground.plays.types.durable import (
+    PlayDurableCheckpoint,
+    PlayDurableEngine,
+)
 
-from fivcplayground.plays.execution import PlayRunHandle
-from fivcplayground.plays.types import PlayDefinition, PlayError, PlayResult
-
-
-class PlayDurableCheckpoint(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    run_id: str
-    scene_id: str
-    attempt: int = Field(ge=1)
-    idempotency_key: str
-    status: str
-    result: PlayResult | None = None
-
-
-class PlayDurableEngine(Protocol):
-    async def start_async(
-        self,
-        definition: PlayDefinition | dict[str, Any],
-        input: dict[str, Any],
-        run_id: str | None = None,
-    ) -> PlayRunHandle: ...
-
-    async def attach_async(self, run_id: str) -> PlayRunHandle: ...
-
-    async def take_over_async(self, run_id: str) -> None: ...
+__all__ = [
+    "PlayDefinition",
+    "PlayError",
+    "PlayResult",
+    "PlayRunHandle",
+    "PlayDurableCheckpoint",
+    "PlayDurableEngine",
+    "PlayDurableRunHandle",
+    "PlayPythonDurableRuntime",
+    "build_play_idempotency_key",
+    "play_unknown_side_effect_error",
+]
 
 
 def build_play_idempotency_key(run_id: str, scene_id: str, attempt: int) -> str:

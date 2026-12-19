@@ -1,21 +1,11 @@
-from __future__ import annotations
+"""Compatibility exports for Play error types."""
 
-from typing import Any
+from fivcplayground.plays.types.errors import (
+    PlayTemplateError,
+    PlayValidationIssue,
+)
 
-from pydantic import BaseModel, ConfigDict
-
-
-
-class PlayValidationIssue(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    code: str
-    path: str
-    message: str
-    details: dict[str, Any] = {}
-
-
-class PlayTemplateError(ValueError):
-    def __init__(self, code: str, message: str):
-        self.code = code
-        super().__init__(message)
+__all__ = [
+    "PlayTemplateError",
+    "PlayValidationIssue",
+]

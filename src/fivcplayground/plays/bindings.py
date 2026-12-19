@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from fivcplayground.plays.errors import PlayValidationIssue
+from fivcplayground.plays.types.errors import PlayValidationIssue
 from fivcplayground.plays.types import PlayDefinition
 
 

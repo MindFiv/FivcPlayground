@@ -31,7 +31,16 @@ def _is_potential_task(instructions: str) -> bool:
     text = instructions.strip().lower()
     if len(text) < 40:
         return False
-    action_verbs = ("extract", "classify", "summarize", "translate", "analyze", "convert", "validate", "generate")
+    action_verbs = (
+        "extract",
+        "classify",
+        "summarize",
+        "translate",
+        "analyze",
+        "convert",
+        "validate",
+        "generate",
+    )
     return any(re.search(rf"\b{verb}\b", text) for verb in action_verbs) and any(
         token in text for token in ("input", "provided", "text", "document", "data")
     )
@@ -88,7 +97,8 @@ def convert_skill_to_play_draft(
     capabilities = list(skill.tool_ids or [])
     definition = PlayDefinition(
         format="play/v1",
-        id=re.sub(r"[^a-z0-9_-]+", "-", skill.id.lower()).strip("-") or "converted-skill",
+        id=re.sub(r"[^a-z0-9_-]+", "-", skill.id.lower()).strip("-")
+        or "converted-skill",
         description=skill.description,
         inputs={"task": {"required": True}},
         scenes=[
