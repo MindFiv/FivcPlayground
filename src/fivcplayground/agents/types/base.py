@@ -9,6 +9,7 @@ from pydantic import (
     BaseModel,
     Field,
     computed_field,
+    model_validator,
 )
 
 from fivcplayground.models import ModelBackend, ModelConfigRepository
@@ -105,6 +106,53 @@ class AgentRunEvent(str, Enum):
     TOOL = "tool"  # tool call
 
 
+class AgentRunMutter(BaseModel):
+    """One timeline step from an agent run, excluding the last-round reply."""
+
+    text: str | None = Field(default=None, description="Assistant visible text")
+    tool_call: str | None = Field(
+        default=None, description="Tool call id referencing AgentRun.tool_calls"
+    )
+
+    @model_validator(mode="after")
+    def _exactly_one_field(self) -> "AgentRunMutter":
+        has_text = self.text is not None
+        has_tool = self.tool_call is not None
+        if has_text == has_tool:
+            raise ValueError("AgentRunMutter requires exactly one of text or tool_call")
+        return self
+
+
+class AgentRunMutterCollector:
+    """Collect intermediate texts and tool call ids, excluding last-round text."""
+
+    def __init__(self) -> None:
+        self._mutters: list[AgentRunMutter] = []
+        self._pending_text: str | None = None
+
+    def observe_text(self, text: str) -> None:
+        if not text:
+            return
+        if self._pending_text is not None:
+            self._mutters.append(AgentRunMutter(text=self._pending_text))
+        self._pending_text = text
+
+    def observe_tool_call(self, tool_call_id: str) -> None:
+        if not tool_call_id:
+            return
+        if self._pending_text is not None:
+            self._mutters.append(AgentRunMutter(text=self._pending_text))
+            self._pending_text = None
+        self._mutters.append(AgentRunMutter(tool_call=tool_call_id))
+
+    def snapshot(self) -> list[AgentRunMutter] | None:
+        return list(self._mutters) or None
+
+    def finish(self) -> list[AgentRunMutter] | None:
+        self._pending_text = None
+        return self.snapshot()
+
+
 class AgentRunToolCall(BaseModel):
     """Single tool call record."""
 
@@ -198,6 +246,12 @@ class AgentRun(BaseModel):
     )
     reply: Optional[AgentRunContent] = Field(
         default=None, description="Final agent reply message"
+    )
+    mutters: list[AgentRunMutter] | None = Field(
+        default=None,
+        description=(
+            "Intermediate assistant texts and tool call ids before the last-round reply"
+        ),
     )
     delta: Optional[AgentRunContent] = Field(
         default=None,

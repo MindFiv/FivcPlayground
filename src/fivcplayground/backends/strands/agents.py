@@ -28,6 +28,7 @@ from fivcplayground.agents import (
     AgentRunContent,
     AgentRunEvent,
     AgentRunnable,
+    AgentRunMutterCollector,
     AgentRunRepository,
     AgentRunSessionSpan,
     AgentRunStatus,
@@ -48,6 +49,15 @@ _JSON_FENCE_PATTERN = re.compile(
     r"(?:```|''')json\s*(?P<json>.*?)(?:```|''')",
     re.IGNORECASE | re.DOTALL,
 )
+
+
+def _assistant_message_text(message: dict) -> str:
+    parts = []
+    for block in message.get("content", []):
+        text = block.get("text")
+        if text:
+            parts.append(text)
+    return "".join(parts)
 
 
 def _to_content_blocks(content: AgentRunContent) -> list[ContentBlock]:
@@ -262,6 +272,7 @@ class StrandsAgentRunnable(AgentRunnable):
             )
             agent_output = None
             runtime_error = None
+            mutter_collector = AgentRunMutterCollector()
 
             snapshot = agent_run.model_copy(deep=True)
             try:
@@ -321,6 +332,18 @@ class StrandsAgentRunnable(AgentRunnable):
                                 tool_call.status = tool_result.get("status")
                                 tool_call.tool_result = tool_result.get("content")
                                 tool_call.completed_at = datetime.now()
+
+                        if message.get("role") != "user":
+                            text = _assistant_message_text(message)
+                            if text:
+                                mutter_collector.observe_text(text)
+                            for block in message.get("content", []):
+                                tool_use = block.get("toolUse")
+                                if tool_use and tool_use.get("toolUseId"):
+                                    mutter_collector.observe_tool_call(
+                                        tool_use.get("toolUseId")
+                                    )
+                            agent_run.mutters = mutter_collector.snapshot()
 
                     if event != AgentRunEvent.START:
                         snapshot = agent_run.model_copy(deep=True)
@@ -406,6 +429,7 @@ class StrandsAgentRunnable(AgentRunnable):
                     agent_run.error = f"Expected AgentResult, got {type(agent_output)}"
                 agent_run.status = AgentRunStatus.FAILED
 
+            agent_run.mutters = mutter_collector.finish()
             await agent_run_session_span(agent_run)
             snapshot = agent_run.model_copy(deep=True)
             yield AgentRunEvent.FINISH, snapshot
