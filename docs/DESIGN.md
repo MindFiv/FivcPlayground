@@ -97,7 +97,13 @@ FivcPlayground includes a comprehensive runtime tracking system for agent execut
   JSON-compatible session context
 - `AgentRun`: Complete execution state and history
 - `AgentRunToolCall`: Individual tool invocation records
+- `AgentRunMutter`: One intermediate timeline step, either assistant text or a tool call id
 - `AgentRunStatus`: Execution status (PENDING, EXECUTING, COMPLETED, FAILED)
+
+`AgentRun.reply` remains the last-round final reply. `AgentRun.mutters`
+stores earlier assistant visible text and the tool call ids that followed
+those texts. Session replay continues to rebuild history from `query` and
+`reply` only.
 
 **Repository Pattern:**
 - `AgentRunRepository`: Abstract interface for persistence
