@@ -24,6 +24,7 @@ from fivcplayground.agents import (
     AgentRunContent,
     AgentRunEvent,
     AgentRunnable,
+    AgentRunMutterCollector,
     AgentRunRepository,
     AgentRunSessionSpan,
     AgentRunStatus,
@@ -245,6 +246,7 @@ class AdkAgentRunnable(AgentRunnable):
             agent_calls: Dict[str, AgentRunToolCall] = {}
             agent_output = None
             runtime_error = None
+            mutter_collector = AgentRunMutterCollector()
 
             snapshot = agent_run.model_copy(deep=True)
             try:
@@ -278,6 +280,7 @@ class AdkAgentRunnable(AgentRunnable):
                         event = AgentRunEvent.START
                         has_function_calls = False
 
+                        new_tool_call_ids = []
                         for event_call in event_data.get_function_calls():
                             if event_call.id in agent_calls:
                                 warn(f"duplicate call: {event_call.id}")
@@ -291,6 +294,8 @@ class AdkAgentRunnable(AgentRunnable):
                                 status="pending",
                             )
                             has_function_calls = True
+                            if event_call.id:
+                                new_tool_call_ids.append(event_call.id)
 
                         for event_call in event_data.get_function_responses():
                             if event_call.id not in agent_calls:
@@ -314,6 +319,13 @@ class AdkAgentRunnable(AgentRunnable):
                         if agent_delta:
                             event = AgentRunEvent.STREAM
                             agent_run.delta = AgentRunContent(text=agent_delta)
+
+                        if getattr(event_data, "partial", None) is not True:
+                            if agent_delta:
+                                mutter_collector.observe_text(agent_delta)
+                            for tool_call_id in new_tool_call_ids:
+                                mutter_collector.observe_tool_call(tool_call_id)
+                            agent_run.mutters = mutter_collector.snapshot()
 
                         if event_data.is_final_response():
                             agent_output = event_data.content
@@ -356,6 +368,7 @@ class AdkAgentRunnable(AgentRunnable):
                     structured=agent_output_structured or None,
                 )
 
+            agent_run.mutters = mutter_collector.finish()
             await agent_run_session_span(agent_run)
             snapshot = agent_run.model_copy(deep=True)
             yield AgentRunEvent.FINISH, snapshot

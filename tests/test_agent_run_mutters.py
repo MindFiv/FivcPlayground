@@ -1,8 +1,9 @@
 """Tests for AgentRunMutter timeline collection and persistence."""
 
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
+from google.adk.models import BaseLlm as AdkModelUnderlying
 from pydantic import ValidationError
 
 from fivcplayground.agents import AgentConfig
@@ -11,7 +12,10 @@ from fivcplayground.agents.types.base import (
     AgentRunMutter,
     AgentRunMutterCollector,
 )
+from fivcplayground.backends.adk.agents import AdkAgentRunnable
 from fivcplayground.backends.strands.agents import StrandsAgentRunnable
+from google.adk.events import Event
+from google.genai.types import Content, Part
 from strands.agent import AgentResult as StrandsAgentResult
 from strands.telemetry.metrics import EventLoopMetrics
 
@@ -148,4 +152,92 @@ async def test_strands_single_round_leaves_mutters_empty():
         events = [item async for item in agent.stream_async(query="hi")]
 
     assert events[-1][1].reply.text == "Hello\n"
+    assert events[-1][1].mutters is None
+
+
+def _create_adk_event(
+    text: str | None = None,
+    func_calls: list | None = None,
+    func_responses: list | None = None,
+    is_final: bool = False,
+    partial: bool = False,
+):
+    mock_event = MagicMock(spec=Event)
+    mock_event.is_final_response.return_value = is_final
+    mock_event.partial = partial
+
+    if text:
+        part = MagicMock(spec=Part)
+        part.text = text
+        part.function_call = None
+        part.function_response = None
+        mock_event.content = MagicMock(spec=Content)
+        mock_event.content.parts = [part]
+    else:
+        mock_event.content = MagicMock(spec=Content)
+        mock_event.content.parts = []
+
+    mock_event.get_function_calls.return_value = func_calls or []
+    mock_event.get_function_responses.return_value = func_responses or []
+    return mock_event
+
+
+def _make_adk_agent() -> AdkAgentRunnable:
+    return AdkAgentRunnable(
+        AgentConfig(id="test_agent", model_id="test-model", system_prompt="t"),
+        Mock(spec=AdkModelUnderlying),
+    )
+
+
+@pytest.mark.asyncio
+async def test_adk_collects_intermediate_text_and_tool_call():
+    agent = _make_adk_agent()
+    runner = Mock()
+    func_call = MagicMock()
+    func_call.id = "call-123"
+    func_call.name = "calculator"
+    func_call.args = {"expression": "2+2"}
+    func_response = MagicMock()
+    func_response.id = "call-123"
+    func_response.response = {"result": 4}
+
+    text_event = _create_adk_event(text="我先算一下", is_final=False)
+    tool_event = _create_adk_event(func_calls=[func_call], is_final=False)
+    result_event = _create_adk_event(func_responses=[func_response], is_final=False)
+    final_event = _create_adk_event(text="结果是 4", is_final=True)
+
+    async def mock_run(*args, **kwargs):
+        yield text_event
+        yield tool_event
+        yield result_event
+        yield final_event
+
+    runner.run_async = mock_run
+    with patch("fivcplayground.backends.adk.agents.Runner", return_value=runner):
+        events = [item async for item in agent.stream_async(query="2+2")]
+
+    final = events[-1][1]
+    assert final.reply.text == "结果是 4"
+    assert final.mutters == [
+        AgentRunMutter(text="我先算一下"),
+        AgentRunMutter(tool_call="call-123"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_adk_ignores_partial_chunks():
+    agent = _make_adk_agent()
+    runner = Mock()
+    partial_event = _create_adk_event(text="Hel", is_final=False, partial=True)
+    final_event = _create_adk_event(text="Hello", is_final=True)
+
+    async def mock_run(*args, **kwargs):
+        yield partial_event
+        yield final_event
+
+    runner.run_async = mock_run
+    with patch("fivcplayground.backends.adk.agents.Runner", return_value=runner):
+        events = [item async for item in agent.stream_async(query="hi")]
+
+    assert events[-1][1].reply.text == "Hello"
     assert events[-1][1].mutters is None
