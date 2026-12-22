@@ -23,6 +23,7 @@ Database Schema:
         - completed_at (TIMESTAMP)
         - query (TEXT)
         - reply (TEXT)
+        - mutters (TEXT)
         - error (TEXT)
         - created_at (TIMESTAMP)
 
@@ -145,6 +146,7 @@ class SqliteAgentRunRepository(AgentRunRepository):
                 completed_at TIMESTAMP,
                 query TEXT,
                 reply TEXT,
+                mutters TEXT,
                 error TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (session_id) REFERENCES agents(session_id) ON DELETE CASCADE
@@ -208,6 +210,18 @@ class SqliteAgentRunRepository(AgentRunRepository):
 
             if "context" not in column_names:
                 cursor.execute("ALTER TABLE agents ADD COLUMN context TEXT")
+        except Exception:
+            # If migration fails, continue - the column might already exist
+            pass
+
+        # Migration: Add mutters column if it doesn't exist (for existing databases)
+        try:
+            cursor.execute("PRAGMA table_info(agent_runtimes)")
+            columns = cursor.fetchall()
+            column_names = [col[1] for col in columns]
+
+            if "mutters" not in column_names:
+                cursor.execute("ALTER TABLE agent_runtimes ADD COLUMN mutters TEXT")
         except Exception:
             # If migration fails, continue - the column might already exist
             pass
@@ -381,8 +395,8 @@ class SqliteAgentRunRepository(AgentRunRepository):
             """
             INSERT OR REPLACE INTO agent_runtimes
             (agent_run_id, session_id, agent_id, status, started_at, completed_at,
-             query, reply, error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             query, reply, mutters, error)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
             (
                 runtime_data.get("id"),
@@ -396,6 +410,9 @@ class SqliteAgentRunRepository(AgentRunRepository):
                 else None,
                 json.dumps(runtime_data.get("reply"))
                 if runtime_data.get("reply")
+                else None,
+                json.dumps(runtime_data.get("mutters"))
+                if runtime_data.get("mutters")
                 else None,
                 runtime_data.get("error"),
             ),
@@ -454,6 +471,11 @@ class SqliteAgentRunRepository(AgentRunRepository):
         try:
             query = json.loads(row["query"]) if row["query"] else None
             reply = json.loads(row["reply"]) if row["reply"] else None
+            mutters = (
+                json.loads(row["mutters"])
+                if "mutters" in row.keys() and row["mutters"]
+                else None
+            )
 
             # Load embedded tool calls
             cursor.execute(
@@ -499,6 +521,7 @@ class SqliteAgentRunRepository(AgentRunRepository):
                     "completed_at": row["completed_at"],
                     "query": query,
                     "reply": reply,
+                    "mutters": mutters,
                     "error": row["error"],
                     "tool_calls": tool_calls,
                 }
@@ -539,6 +562,11 @@ class SqliteAgentRunRepository(AgentRunRepository):
             try:
                 query = json.loads(row["query"]) if row["query"] else None
                 reply = json.loads(row["reply"]) if row["reply"] else None
+                mutters = (
+                    json.loads(row["mutters"])
+                    if "mutters" in row.keys() and row["mutters"]
+                    else None
+                )
 
                 # Load embedded tool calls for this runtime
                 cursor.execute(
@@ -586,6 +614,7 @@ class SqliteAgentRunRepository(AgentRunRepository):
                         "completed_at": row["completed_at"],
                         "query": query,
                         "reply": reply,
+                        "mutters": mutters,
                         "error": row["error"],
                         "tool_calls": tool_calls,
                     }

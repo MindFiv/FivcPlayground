@@ -1,5 +1,6 @@
 """Tests for AgentRunMutter timeline collection and persistence."""
 
+import tempfile
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
@@ -11,7 +12,11 @@ from fivcplayground.agents.types.base import (
     AgentRun,
     AgentRunMutter,
     AgentRunMutterCollector,
+    AgentRunSession,
 )
+from fivcplayground.agents.types.repositories.files import FileAgentRunRepository
+from fivcplayground.agents.types.repositories.sqlite import SqliteAgentRunRepository
+from fivcplayground.utils import OutputDir
 from fivcplayground.backends.adk.agents import AdkAgentRunnable
 from fivcplayground.backends.strands.agents import StrandsAgentRunnable
 from google.adk.events import Event
@@ -241,3 +246,45 @@ async def test_adk_ignores_partial_chunks():
 
     assert events[-1][1].reply.text == "Hello"
     assert events[-1][1].mutters is None
+
+
+async def _round_trip(repo, session_id: str, runtime: AgentRun) -> AgentRun:
+    await repo.update_agent_run_session_async(
+        AgentRunSession(id=session_id, agent_id="test-agent")
+    )
+    await repo.update_agent_run_async(session_id, runtime)
+    retrieved = await repo.get_agent_run_async(session_id, runtime.id)
+    assert retrieved is not None
+    return retrieved
+
+
+@pytest.mark.asyncio
+async def test_file_repository_round_trips_mutters():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        repo = FileAgentRunRepository(output_dir=OutputDir(tmpdir))
+        runtime = AgentRun(
+            agent_id="test-agent",
+            mutters=[
+                AgentRunMutter(text="我先算一下"),
+                AgentRunMutter(tool_call="call-123"),
+            ],
+        )
+        retrieved = await _round_trip(repo, "session-file", runtime)
+        assert retrieved.mutters == runtime.mutters
+
+
+@pytest.mark.asyncio
+async def test_sqlite_repository_round_trips_mutters():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        repo = SqliteAgentRunRepository(output_dir=OutputDir(tmpdir))
+        runtime = AgentRun(
+            agent_id="test-agent",
+            mutters=[
+                AgentRunMutter(text="我先算一下"),
+                AgentRunMutter(tool_call="call-123"),
+            ],
+        )
+        retrieved = await _round_trip(repo, "session-sqlite", runtime)
+        assert retrieved.mutters == runtime.mutters
+        listed = await repo.list_agent_runs_async("session-sqlite")
+        assert listed[0].mutters == runtime.mutters
