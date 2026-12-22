@@ -4,6 +4,7 @@ __all__ = [
     "AgentRun",
     "AgentRunToolCall",
     "AgentRunMutter",
+    "AgentRunMutterCollector",
     "AgentStructuredOutputError",
     "AgentRunStatus",
     "AgentRunEvent",
@@ -30,6 +31,7 @@ from .base import (
     AgentRunStatus,
     AgentRunToolCall,
     AgentRunMutter,
+    AgentRunMutterCollector,
     AgentStructuredOutputError,
 )
 from .repositories.base import (
